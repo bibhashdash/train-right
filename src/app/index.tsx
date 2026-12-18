@@ -1,5 +1,5 @@
 import * as Device from 'expo-device';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AnimatedIcon } from '@/components/animated-icon';
@@ -8,10 +8,30 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WebBadge } from '@/components/web-badge';
 import { BottomTabInset, Colors, MaxContentWidth, Spacing } from '@/constants/theme';
-
-
+import { useEffect } from 'react';
+import useBLE from '@/hooks/useBLE';
 
 export default function HomeScreen() {
+
+  const {allDevices,
+    connectedDevice,
+    connectToDevice,
+    color,
+    requestPermissions,
+    scanForPeripherals} = useBLE();
+
+    const openModal = async () => {
+    // scanForDevices();
+    // setIsModalVisible(true);
+  };
+
+  // const scanForDevices = async () => {
+  //   const isPermissionsEnabled = await requestPermissions();
+  //   if (isPermissionsEnabled) {
+  //     scanForPeripherals();
+  //   }
+  // };
+  
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
@@ -47,6 +67,9 @@ export default function HomeScreen() {
             <ThemedText>
               Heart Rate
             </ThemedText>
+            <TouchableOpacity onPress={openModal}>
+        <ThemedText>Connect</ThemedText>
+      </TouchableOpacity>
           </View>
         </View>
       </SafeAreaView>
