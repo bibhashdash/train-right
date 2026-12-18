@@ -25,6 +25,7 @@ import {
   type CrankData,
   type TrainerData,
 } from "@/ble/gatt";
+import { addToWindow, averageOf, type TimedSample } from "@/training/rolling-average";
 
 export type SensorKind = "heartRate" | "trainer";
 
@@ -40,6 +41,7 @@ const SCAN_SERVICES = [
 ];
 
 const CADENCE_TIMEOUT_MS = 3000;
+const POWER_AVERAGE_WINDOW_MS = 3000;
 
 const EXPECTED_DISCONNECT_ERRORS = [
   BleErrorCode.OperationCancelled,
@@ -104,6 +106,8 @@ function useBLE() {
   const [heartRate, setHeartRate] = useState<number | null>(null);
   const [trainerData, setTrainerData] = useState<TrainerData>({});
   const lastCrankEvent = useRef<{ crank: CrankData; receivedAt: number } | null>(null);
+  const [averagePower, setAveragePower] = useState<number | null>(null);
+  const powerSamples = useRef<TimedSample[]>([]);
 
   useEffect(() => () => void bleManager?.stopDeviceScan(), []);
 
@@ -142,7 +146,19 @@ function useBLE() {
       setTrainer(null);
       setTrainerData({});
       lastCrankEvent.current = null;
+      powerSamples.current = [];
+      setAveragePower(null);
     }
+  };
+
+  const recordPower = (power: number | undefined) => {
+    if (power === undefined) return;
+    powerSamples.current = addToWindow(
+      powerSamples.current,
+      { value: power, at: Date.now() },
+      POWER_AVERAGE_WINDOW_MS
+    );
+    setAveragePower(averageOf(powerSamples.current));
   };
 
   const updateCadenceFromCrank = (crank: CrankData): number | undefined => {
@@ -172,9 +188,11 @@ function useBLE() {
       device.monitorCharacteristicForService(
         FITNESS_MACHINE_SERVICE,
         INDOOR_BIKE_DATA,
-        onNotification((bytes) =>
-          setTrainerData((previous) => ({ ...previous, ...parseIndoorBikeData(bytes) }))
-        )
+        onNotification((bytes) => {
+          const data = parseIndoorBikeData(bytes);
+          recordPower(data.power);
+          setTrainerData((previous) => ({ ...previous, ...data }));
+        })
       );
       return;
     }
@@ -186,6 +204,7 @@ function useBLE() {
         onNotification((bytes) => {
           const { power, crank } = parseCyclingPowerMeasurement(bytes);
           const cadence = crank ? updateCadenceFromCrank(crank) : undefined;
+          recordPower(power);
           setTrainerData((previous) => ({
             ...previous,
             power,
@@ -233,10 +252,16 @@ function useBLE() {
   };
 
   const disconnectSensor = async (kind: SensorKind) => {
-    setIsConnecting(true)
+    setIsConnecting(true);
     const device = kind === "heartRate" ? heartRateMonitor : trainer;
-    await device?.cancelConnection().then(() => setIsConnecting(false)).catch(() => {setIsConnecting(true)});
-    clearSensor(kind);
+    try {
+      await device?.cancelConnection();
+    } catch (error) {
+      console.warn("Failed to disconnect sensor", error);
+    } finally {
+      clearSensor(kind);
+      setIsConnecting(false);
+    }
   };
 
   return {
@@ -251,6 +276,7 @@ function useBLE() {
     trainer,
     heartRate,
     trainerData,
+    averagePower,
     isConnecting
   };
 }

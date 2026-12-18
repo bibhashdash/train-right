@@ -39,7 +39,7 @@ export const DeviceScanner = ({ deviceType, isPresented, isScanning, sensors, on
                     <Button onClick={onRescan}>
                         <Text>Rescan</Text>
                     </Button>
-                    <Button onClick={onClose}>
+                    <Button colors={{containerColor: "#fff", contentColor: "#000"}} onClick={onClose}>
                         <Text>Close</Text>
                     </Button>
                 </Row>

@@ -1,12 +1,15 @@
 import { DeviceScanner } from '@/components/deviceScanner';
+import { HeartRateReading } from '@/components/heartRateReadings';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { TrainerReading } from '@/components/trainerReading';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { formatReading } from '@/utils/format-reading';
 import useBLE, { type DiscoveredSensor, type SensorKind } from '@/hooks/useBLE';
 import { BottomSheet } from '@expo/ui';
 import { Button, Card, CircularProgressIndicator, Column, ElevatedCard, Host, RNHostView, Row, Shape, Text } from '@expo/ui/jetpack-compose';
-import { align, fillMaxSize, fillMaxWidth, paddingAll, size, weight } from '@expo/ui/jetpack-compose/modifiers';
+import { align, fillMaxHeight, fillMaxSize, fillMaxWidth, paddingAll, size, weight } from '@expo/ui/jetpack-compose/modifiers';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View, } from 'react-native';
@@ -35,39 +38,37 @@ function SensorCard({ title, icon, kind, reading, isConnecting, isConnected, onC
 
   return (
     <ElevatedCard modifiers={[weight(1)]}>
-      <Column 
-       modifiers={[fillMaxWidth(), paddingAll(12)]}
-        horizontalAlignment='center' 
+      <Column
+        modifiers={[fillMaxWidth(), paddingAll(12)]}
+        horizontalAlignment='center'
         verticalArrangement={{
-        spacedBy: 6
-      }}>
-      <RNHostView matchContents>
-        <SymbolView name={icon} size={28} tintColor={theme.text} accessibilityLabel={title} />
-      </RNHostView>
-      {
-        isConnecting?.kind === kind
-          ? <CircularProgressIndicator strokeWidth={2} modifiers={[size(20, 20)]} />
-          : <Row horizontalArrangement={{ spacedBy: 6 }}
-        verticalAlignment="center">
-          <Shape.Circle
-          radius={1}
-          color={connected ? CONNECTED_COLOR : DISCONNECTED_COLOR}
-          modifiers={[size(10, 10)]}
-        />
-          <Text>{name}</Text></Row>
-      }
-      {/* <ThemedText type="smallBold">{reading}</ThemedText> */}
-      <Button enabled={!isConnecting} onClick={connected ? onDisconnect : onConnect}>
-        <Text>{connected ? 'Disconnect' : 'Scan for device'}</Text>
-      </Button>
+          spacedBy: 6
+        }}>
+        <RNHostView matchContents>
+          <SymbolView name={icon} size={28} tintColor={theme.text} accessibilityLabel={title} />
+        </RNHostView>
+        {
+          isConnecting?.kind === kind
+            ? <CircularProgressIndicator strokeWidth={2} modifiers={[size(20, 20)]} />
+            : <Row horizontalArrangement={{ spacedBy: 6 }}
+              verticalAlignment="center">
+              <Shape.Circle
+                radius={1}
+                color={connected ? CONNECTED_COLOR : DISCONNECTED_COLOR}
+                modifiers={[size(10, 10)]}
+              />
+              <Text>{name}</Text></Row>
+        }
+        {/* <ThemedText type="smallBold">{reading}</ThemedText> */}
+        <Button enabled={!isConnecting} onClick={connected ? onDisconnect : onConnect}>
+          <Text>{connected ? 'Disconnect' : 'Scan for device'}</Text>
+        </Button>
       </Column>
-      
+
     </ElevatedCard>
   );
 }
 
-const formatReading = (value: number | null | undefined, unit: string) =>
-  value == null ? '--' : `${Math.round(value)} ${unit}`;
 
 export default function HomeScreen() {
   const {
@@ -82,6 +83,7 @@ export default function HomeScreen() {
     trainer,
     heartRate,
     trainerData,
+    averagePower,
   } = useBLE();
   const [scanningFor, setScanningFor] = useState<SensorKind | null>(null);
   const [isPresented, setIsPresented] = useState(false);
@@ -138,11 +140,21 @@ export default function HomeScreen() {
           </Row>
         </Host>
 
-        
+        <Host style={{ width: '100%', flex: 1 }}>
+          <Column modifiers={[fillMaxSize()]} verticalArrangement={{ spacedBy: 18 }}>
+            <Row
+              horizontalArrangement={{ spacedBy: 12 }}
+              modifiers={[fillMaxWidth(), weight(1)]}
+            >
+              <TrainerReading trainerData={trainerData} averagePower={averagePower} />
+              <HeartRateReading reading={heartRate} />
+            </Row>
 
-        <View>
-          <ThemedText>Current ride</ThemedText>
-        </View>
+            <Button contentPadding={{top: 18, bottom: 18}} colors={{containerColor: "#000"}} modifiers={[fillMaxWidth()]}><Text>Free ride</Text></Button>
+            <Button contentPadding={{top: 18, bottom: 18}} modifiers={[fillMaxWidth()]}><Text>Workout</Text></Button>
+          </Column>
+        </Host>
+
       </SafeAreaView>
 
       {scanningFor && (
