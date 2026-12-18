@@ -1,33 +1,68 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
+import { DeviceScanner } from '@/components/deviceScanner';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, Colors, MaxContentWidth, Spacing } from '@/constants/theme';
-import { useState } from 'react';
+import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import useBLE, { type DiscoveredSensor, type SensorKind } from '@/hooks/useBLE';
+import { BottomSheet } from '@expo/ui';
+import { Button, Card, CircularProgressIndicator, Column, ElevatedCard, Host, RNHostView, Row, Shape, Text } from '@expo/ui/jetpack-compose';
+import { align, fillMaxSize, fillMaxWidth, paddingAll, size, weight } from '@expo/ui/jetpack-compose/modifiers';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { useState } from 'react';
+import { StyleSheet, TouchableOpacity, View, } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 type SensorCardProps = {
   title: string;
+  icon: SymbolViewProps['name'];
   reading: string;
-  isConnected: boolean;
+  kind: SensorKind;
+  isConnecting: DiscoveredSensor | null;
+  isConnected: DiscoveredSensor | null;
   onConnect: () => void;
   onDisconnect: () => void;
 };
 
-function SensorCard({ title, reading, isConnected, onConnect, onDisconnect }: SensorCardProps) {
+const CONNECTED_COLOR = '#89f442';
+const DISCONNECTED_COLOR = '#e53935';
+
+function SensorCard({ title, icon, kind, reading, isConnecting, isConnected, onConnect, onDisconnect }: SensorCardProps) {
+  const theme = useTheme();
+  const connected = isConnected?.kind === kind;
+  const name = connected
+    ? isConnected.device.name || isConnected.device.localName || 'Unknown device'
+    : 'Not connected';
+
   return (
-    <View style={styles.sensorCard}>
-      <ThemedText>{title}</ThemedText>
-      <ThemedText type="smallBold">{reading}</ThemedText>
-      <TouchableOpacity onPress={isConnected ? onDisconnect : onConnect}>
-        <ThemedText type="small">{isConnected ? 'Disconnect' : 'Connect'}</ThemedText>
-      </TouchableOpacity>
-    </View>
+    <ElevatedCard modifiers={[weight(1)]}>
+      <Column 
+       modifiers={[fillMaxWidth(), paddingAll(12)]}
+        horizontalAlignment='center' 
+        verticalArrangement={{
+        spacedBy: 6
+      }}>
+      <RNHostView matchContents>
+        <SymbolView name={icon} size={28} tintColor={theme.text} accessibilityLabel={title} />
+      </RNHostView>
+      {
+        isConnecting?.kind === kind
+          ? <CircularProgressIndicator strokeWidth={2} modifiers={[size(20, 20)]} />
+          : <Row horizontalArrangement={{ spacedBy: 6 }}
+        verticalAlignment="center">
+          <Shape.Circle
+          radius={1}
+          color={connected ? CONNECTED_COLOR : DISCONNECTED_COLOR}
+          modifiers={[size(10, 10)]}
+        />
+          <Text>{name}</Text></Row>
+      }
+      {/* <ThemedText type="smallBold">{reading}</ThemedText> */}
+      <Button enabled={!isConnecting} onClick={connected ? onDisconnect : onConnect}>
+        <Text>{connected ? 'Disconnect' : 'Scan for device'}</Text>
+      </Button>
+      </Column>
+      
+    </ElevatedCard>
   );
 }
 
@@ -49,63 +84,78 @@ export default function HomeScreen() {
     trainerData,
   } = useBLE();
   const [scanningFor, setScanningFor] = useState<SensorKind | null>(null);
+  const [isPresented, setIsPresented] = useState(false);
+  const [isConnecting, setIsConnecting] = useState<DiscoveredSensor | null>(null);
+  const startScan = async () => {
+    if (await requestPermissions()) scanForSensors();
+  };
 
-  const startScan = async (kind: SensorKind) => {
-    if (await requestPermissions()) {
-      setScanningFor(kind);
-      scanForSensors();
-    }
+  const openScanner = (kind: SensorKind) => {
+    setScanningFor(kind);
+    setIsPresented(true);
+    startScan();
+  };
+
+  const closeScanner = () => {
+    stopScan();
+    setIsPresented(false);
+    setScanningFor(null);
   };
 
   const connect = async (sensor: DiscoveredSensor) => {
-    setScanningFor(null);
+    closeScanner();
+    setIsConnecting(sensor);
     await connectToSensor(sensor);
+    setIsConnecting(null);
   };
-
-  const cancelScan = () => {
-    stopScan();
-    setScanningFor(null);
-  };
-
-  const sensorsToPick = discoveredSensors.filter((sensor) => sensor.kind === scanningFor);
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ThemedText type="title">Ride</ThemedText>
-        <View style={styles.sensorRow}>
-          <SensorCard
-            title="Power Source"
-            reading={`${formatReading(trainerData.power, 'W')} · ${formatReading(trainerData.cadence, 'rpm')}`}
-            isConnected={trainer !== null}
-            onConnect={() => startScan('trainer')}
-            onDisconnect={() => disconnectSensor('trainer')}
-          />
-          <SensorCard
-            title="Heart Rate"
-            reading={formatReading(heartRate, 'bpm')}
-            isConnected={heartRateMonitor !== null}
-            onConnect={() => startScan('heartRate')}
-            onDisconnect={() => disconnectSensor('heartRate')}
-          />
-        </View>
+        <ThemedText style={{ fontSize: 28 }} type="title">Ride</ThemedText>
+        <Host matchContents={{ vertical: true }} style={{ width: '100%' }}>
+          <Row horizontalArrangement={{ spacedBy: 12 }} modifiers={[fillMaxWidth()]}>
+            <SensorCard
+              kind={"trainer" as SensorKind}
+              title="Power"
+              icon={{ ios: 'bolt.fill', android: 'bolt', web: 'bolt' }}
+              reading={`${formatReading(trainerData.power, 'W')} · ${formatReading(trainerData.cadence, 'rpm')}`}
+              isConnected={trainer && { device: trainer, kind: 'trainer' }}
+              onConnect={() => openScanner('trainer')}
+              onDisconnect={() => disconnectSensor('trainer')}
+              isConnecting={isConnecting}
+            />
+            <SensorCard
+              kind={"heartRate" as SensorKind}
+              title="Heart Rate"
+              icon={{ ios: 'heart.text.square.fill', android: 'ecg_heart', web: 'ecg_heart' }}
+              reading={formatReading(heartRate, 'bpm')}
+              isConnected={heartRateMonitor && { device: heartRateMonitor, kind: 'heartRate' }}
+              onConnect={() => openScanner('heartRate')}
+              onDisconnect={() => disconnectSensor('heartRate')}
+              isConnecting={isConnecting}
+            />
+          </Row>
+        </Host>
 
-        {scanningFor && (
-          <View style={styles.sensorList}>
-            <ThemedText type="smallBold">
-              {isScanning ? 'Searching…' : 'Search stopped'}
-            </ThemedText>
-            {sensorsToPick.map((sensor) => (
-              <TouchableOpacity key={sensor.device.id} onPress={() => connect(sensor)}>
-                <ThemedText>{sensor.device.name ?? sensor.device.localName ?? sensor.device.id}</ThemedText>
-              </TouchableOpacity>
-            ))}
-            <TouchableOpacity onPress={cancelScan}>
-              <ThemedText type="small">Cancel</ThemedText>
-            </TouchableOpacity>
-          </View>
-        )}
+        
+
+        <View>
+          <ThemedText>Current ride</ThemedText>
+        </View>
       </SafeAreaView>
+
+      {scanningFor && (
+        <DeviceScanner
+          deviceType={scanningFor}
+          isPresented={isPresented}
+          isScanning={isScanning}
+          sensors={discoveredSensors.filter((sensor) => sensor.kind === scanningFor)}
+          onRescan={startScan}
+          onConnect={connect}
+          onClose={closeScanner}
+        />
+      )}
     </ThemedView>
   );
 }
@@ -122,48 +172,5 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingBottom: BottomTabInset + Spacing.three,
     maxWidth: MaxContentWidth,
-  },
-  sensorRow: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    justifyContent: 'space-evenly',
-  },
-  sensorCard: {
-    borderRadius: 12,
-    borderColor: Colors.light.textSecondary,
-    borderWidth: 2,
-    flex: 1,
-    padding: Spacing.one,
-    alignItems: 'center',
-    gap: Spacing.half,
-  },
-  sensorList: {
-    gap: Spacing.two,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  titleContainer: {
-    gap: Spacing.half,
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.six,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
+  }
 });

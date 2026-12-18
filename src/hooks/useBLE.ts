@@ -98,6 +98,7 @@ async function requestPermissions() {
 function useBLE() {
   const [discoveredSensors, setDiscoveredSensors] = useState<DiscoveredSensor[]>([]);
   const [isScanning, setIsScanning] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(false);
   const [heartRateMonitor, setHeartRateMonitor] = useState<Device | null>(null);
   const [trainer, setTrainer] = useState<Device | null>(null);
   const [heartRate, setHeartRate] = useState<number | null>(null);
@@ -200,6 +201,7 @@ function useBLE() {
 
   const connectToSensor = async ({ device, kind }: DiscoveredSensor) => {
     stopScan();
+    setIsConnecting(true)
     try {
       const connected = await device.connect();
       await connected.discoverAllServicesAndCharacteristics();
@@ -220,17 +222,20 @@ function useBLE() {
         disconnection.remove();
         clearSensor(kind);
       });
+      setIsConnecting(false)
       return true;
     } catch (error) {
       console.warn("Failed to connect to sensor", error);
       await device.cancelConnection().catch(() => undefined);
+      setIsConnecting(false)
       return false;
     }
   };
 
   const disconnectSensor = async (kind: SensorKind) => {
+    setIsConnecting(true)
     const device = kind === "heartRate" ? heartRateMonitor : trainer;
-    await device?.cancelConnection().catch(() => undefined);
+    await device?.cancelConnection().then(() => setIsConnecting(false)).catch(() => {setIsConnecting(true)});
     clearSensor(kind);
   };
 
@@ -246,6 +251,7 @@ function useBLE() {
     trainer,
     heartRate,
     trainerData,
+    isConnecting
   };
 }
 
