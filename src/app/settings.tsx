@@ -35,9 +35,10 @@ export default function SettingsScreen() {
 
   return (
     <ThemedView style={styles.container}>
-          <SafeAreaView style={styles.safeArea}>
-            </SafeAreaView>
-            </ThemedView>
+      <SafeAreaView style={styles.safeArea}>
+        <ThemedText style={{ fontSize: 28 }} type="title">Settings</ThemedText>
+      </SafeAreaView>
+    </ThemedView>
   );
 }
 
