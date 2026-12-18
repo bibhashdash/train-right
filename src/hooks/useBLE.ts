@@ -1,164 +1,251 @@
-/* eslint-disable no-bitwise */
-import { useMemo, useState } from "react";
-import { PermissionsAndroid, Platform } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { PermissionsAndroid, Platform, type Permission } from "react-native";
 
 import * as ExpoDevice from "expo-device";
-
-import base64 from "react-native-base64";
 import {
   BleError,
+  BleErrorCode,
   BleManager,
   Characteristic,
   Device,
 } from "react-native-ble-plx";
 
-const DATA_SERVICE_UUID = "19b10000-e8f2-537e-4f6c-d104768a1214";
-const COLOR_CHARACTERISTIC_UUID = "19b10001-e8f2-537e-4f6c-d104768a1217";
+import {
+  base64ToBytes,
+  cadenceBetween,
+  CYCLING_POWER_MEASUREMENT,
+  CYCLING_POWER_SERVICE,
+  FITNESS_MACHINE_SERVICE,
+  HEART_RATE_MEASUREMENT,
+  HEART_RATE_SERVICE,
+  INDOOR_BIKE_DATA,
+  parseCyclingPowerMeasurement,
+  parseHeartRateMeasurement,
+  parseIndoorBikeData,
+  type CrankData,
+  type TrainerData,
+} from "@/ble/gatt";
 
-const bleManager = new BleManager();
+export type SensorKind = "heartRate" | "trainer";
 
-function useBLE () {
-  const [allDevices, setAllDevices] = useState<Device[]>([]);
-  const [connectedDevice, setConnectedDevice] = useState<Device | null>(null);
-  const [color, setColor] = useState("white");
+export type DiscoveredSensor = {
+  device: Device;
+  kind: SensorKind;
+};
 
-  const requestAndroid31Permissions = async () => {
-    const bluetoothScanPermission = await PermissionsAndroid.request(
-      PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-      {
-        title: "Location Permission",
-        message: "Bluetooth Low Energy requires Location",
-        buttonPositive: "OK",
-      }
-    );
-    const bluetoothConnectPermission = await PermissionsAndroid.request(
-      PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-      {
-        title: "Location Permission",
-        message: "Bluetooth Low Energy requires Location",
-        buttonPositive: "OK",
-      }
-    );
-    const fineLocationPermission = await PermissionsAndroid.request(
-      PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-      {
-        title: "Location Permission",
-        message: "Bluetooth Low Energy requires Location",
-        buttonPositive: "OK",
-      }
-    );
+const SCAN_SERVICES = [
+  HEART_RATE_SERVICE,
+  FITNESS_MACHINE_SERVICE,
+  CYCLING_POWER_SERVICE,
+];
 
-    return (
-      bluetoothScanPermission === "granted" &&
-      bluetoothConnectPermission === "granted" &&
-      fineLocationPermission === "granted"
-    );
-  };
+const CADENCE_TIMEOUT_MS = 3000;
 
-  const requestPermissions = async () => {
-    if (Platform.OS === "android") {
-      if ((ExpoDevice.platformApiLevel ?? -1) < 31) {
-        const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-          {
-            title: "Location Permission",
-            message: "Bluetooth Low Energy requires Location",
-            buttonPositive: "OK",
-          }
-        );
-        return granted === PermissionsAndroid.RESULTS.GRANTED;
-      } else {
-        const isAndroid31PermissionsGranted =
-          await requestAndroid31Permissions();
+const EXPECTED_DISCONNECT_ERRORS = [
+  BleErrorCode.OperationCancelled,
+  BleErrorCode.DeviceDisconnected,
+];
 
-        return isAndroid31PermissionsGranted;
-      }
-    } else {
-      return true;
-    }
-  };
+let bleManager: BleManager | null = null;
 
-  const connectToDevice = async (device: Device) => {
-    try {
-      const deviceConnection = await bleManager.connectToDevice(device.id);
-      setConnectedDevice(deviceConnection);
-      await deviceConnection.discoverAllServicesAndCharacteristics();
-      bleManager.stopDeviceScan();
+function getBleManager() {
+  bleManager ??= new BleManager();
+  return bleManager;
+}
 
-      startStreamingData(deviceConnection);
-    } catch (e) {
-      console.log("FAILED TO CONNECT", e);
-    }
-  };
+function sensorKindOf(serviceUUIDs: string[] | null): SensorKind | null {
+  const services = (serviceUUIDs ?? []).map((uuid) => uuid.toLowerCase());
+  if (
+    services.includes(FITNESS_MACHINE_SERVICE) ||
+    services.includes(CYCLING_POWER_SERVICE)
+  ) {
+    return "trainer";
+  }
+  if (services.includes(HEART_RATE_SERVICE)) return "heartRate";
+  return null;
+}
 
-  const isDuplicteDevice = (devices: Device[], nextDevice: Device) =>
-    devices.findIndex((device) => nextDevice.id === device.id) > -1;
-
-  const scanForPeripherals = () =>
-    bleManager.startDeviceScan(null, null, (error, device) => {
-      if (error) {
-        console.log(error);
-      }
-
-      if (
-        device &&
-        (device.localName === "Arduino" || device.name === "Arduino")
-      ) {
-        setAllDevices((prevState: Device[]) => {
-          if (!isDuplicteDevice(prevState, device)) {
-            return [...prevState, device];
-          }
-          return prevState;
-        });
-      }
-    });
-
-  const onDataUpdate = (
-    error: BleError | null,
-    characteristic: Characteristic | null
-  ) => {
+function onNotification(handleBytes: (bytes: Uint8Array) => void) {
+  return (error: BleError | null, characteristic: Characteristic | null) => {
     if (error) {
-      console.log(error);
-      return;
-    } else if (!characteristic?.value) {
-      console.log("No Data was received");
+      if (!EXPECTED_DISCONNECT_ERRORS.includes(error.errorCode)) {
+        console.warn("BLE notification error", error.message);
+      }
       return;
     }
+    if (characteristic?.value) handleBytes(base64ToBytes(characteristic.value));
+  };
+}
 
-    const colorCode = base64.decode(characteristic.value);
+async function requestPermissions() {
+  if (Platform.OS !== "android") return true;
 
-    let color = "white";
-    if (colorCode === "B") {
-      color = "blue";
-    } else if (colorCode === "R") {
-      color = "red";
-    } else if (colorCode === "G") {
-      color = "green";
-    }
+  const permissions: Permission[] =
+    (ExpoDevice.platformApiLevel ?? -1) < 31
+      ? [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION]
+      : [
+          PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+          PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+        ];
 
-    setColor(color);
+  const results = await PermissionsAndroid.requestMultiple(permissions);
+  return permissions.every(
+    (permission) => results[permission] === PermissionsAndroid.RESULTS.GRANTED
+  );
+}
+
+function useBLE() {
+  const [discoveredSensors, setDiscoveredSensors] = useState<DiscoveredSensor[]>([]);
+  const [isScanning, setIsScanning] = useState(false);
+  const [heartRateMonitor, setHeartRateMonitor] = useState<Device | null>(null);
+  const [trainer, setTrainer] = useState<Device | null>(null);
+  const [heartRate, setHeartRate] = useState<number | null>(null);
+  const [trainerData, setTrainerData] = useState<TrainerData>({});
+  const lastCrankEvent = useRef<{ crank: CrankData; receivedAt: number } | null>(null);
+
+  useEffect(() => () => void bleManager?.stopDeviceScan(), []);
+
+  const scanForSensors = () => {
+    setDiscoveredSensors([]);
+    setIsScanning(true);
+    getBleManager().startDeviceScan(SCAN_SERVICES, null, (error, device) => {
+      if (error) {
+        console.warn("BLE scan failed", error.message);
+        setIsScanning(false);
+        return;
+      }
+      if (!device) return;
+
+      const kind = sensorKindOf(device.serviceUUIDs);
+      if (!kind) return;
+
+      setDiscoveredSensors((sensors) =>
+        sensors.some((sensor) => sensor.device.id === device.id)
+          ? sensors
+          : [...sensors, { device, kind }]
+      );
+    });
   };
 
-  const startStreamingData = async (device: Device) => {
-    if (device) {
-      device.monitorCharacteristicForService(
-        DATA_SERVICE_UUID,
-        COLOR_CHARACTERISTIC_UUID,
-        onDataUpdate
-      );
+  const stopScan = () => {
+    void bleManager?.stopDeviceScan();
+    setIsScanning(false);
+  };
+
+  const clearSensor = (kind: SensorKind) => {
+    if (kind === "heartRate") {
+      setHeartRateMonitor(null);
+      setHeartRate(null);
     } else {
-      console.log("No Device Connected");
+      setTrainer(null);
+      setTrainerData({});
+      lastCrankEvent.current = null;
     }
+  };
+
+  const updateCadenceFromCrank = (crank: CrankData): number | undefined => {
+    const now = Date.now();
+    const previous = lastCrankEvent.current;
+
+    if (!previous) {
+      lastCrankEvent.current = { crank, receivedAt: now };
+      return undefined;
+    }
+
+    const cadence = cadenceBetween(previous.crank, crank);
+    if (cadence !== null) {
+      lastCrankEvent.current = { crank, receivedAt: now };
+      return cadence;
+    }
+
+    return now - previous.receivedAt > CADENCE_TIMEOUT_MS ? 0 : undefined;
+  };
+
+  const streamTrainerData = async (device: Device) => {
+    const serviceUUIDs = (await device.services()).map((service) =>
+      service.uuid.toLowerCase()
+    );
+
+    if (serviceUUIDs.includes(FITNESS_MACHINE_SERVICE)) {
+      device.monitorCharacteristicForService(
+        FITNESS_MACHINE_SERVICE,
+        INDOOR_BIKE_DATA,
+        onNotification((bytes) =>
+          setTrainerData((previous) => ({ ...previous, ...parseIndoorBikeData(bytes) }))
+        )
+      );
+      return;
+    }
+
+    if (serviceUUIDs.includes(CYCLING_POWER_SERVICE)) {
+      device.monitorCharacteristicForService(
+        CYCLING_POWER_SERVICE,
+        CYCLING_POWER_MEASUREMENT,
+        onNotification((bytes) => {
+          const { power, crank } = parseCyclingPowerMeasurement(bytes);
+          const cadence = crank ? updateCadenceFromCrank(crank) : undefined;
+          setTrainerData((previous) => ({
+            ...previous,
+            power,
+            ...(cadence !== undefined && { cadence }),
+          }));
+        })
+      );
+      return;
+    }
+
+    throw new Error("Device has no Fitness Machine or Cycling Power service");
+  };
+
+  const connectToSensor = async ({ device, kind }: DiscoveredSensor) => {
+    stopScan();
+    try {
+      const connected = await device.connect();
+      await connected.discoverAllServicesAndCharacteristics();
+
+      if (kind === "heartRate") {
+        connected.monitorCharacteristicForService(
+          HEART_RATE_SERVICE,
+          HEART_RATE_MEASUREMENT,
+          onNotification((bytes) => setHeartRate(parseHeartRateMeasurement(bytes)))
+        );
+        setHeartRateMonitor(connected);
+      } else {
+        await streamTrainerData(connected);
+        setTrainer(connected);
+      }
+
+      const disconnection = connected.onDisconnected(() => {
+        disconnection.remove();
+        clearSensor(kind);
+      });
+      return true;
+    } catch (error) {
+      console.warn("Failed to connect to sensor", error);
+      await device.cancelConnection().catch(() => undefined);
+      return false;
+    }
+  };
+
+  const disconnectSensor = async (kind: SensorKind) => {
+    const device = kind === "heartRate" ? heartRateMonitor : trainer;
+    await device?.cancelConnection().catch(() => undefined);
+    clearSensor(kind);
   };
 
   return {
-    connectToDevice,
-    allDevices,
-    connectedDevice,
-    color,
     requestPermissions,
-    scanForPeripherals,
-    // startStreamingData,
+    scanForSensors,
+    stopScan,
+    isScanning,
+    discoveredSensors,
+    connectToSensor,
+    disconnectSensor,
+    heartRateMonitor,
+    trainer,
+    heartRate,
+    trainerData,
   };
 }
 
