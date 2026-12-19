@@ -5,7 +5,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useSettings } from '@/settings/SettingsProvider';
 import { listRides, type Ride } from '@/storage/rides';
 import { formatDuration } from '@/training/stopwatch';
-import { formatReading } from '@/utils/format-reading';
+import { RideStats } from '@/components/rideRowContent';
 import { FieldGroup, Host, ListItem } from '@expo/ui';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -18,10 +18,21 @@ const formatRideDate = (startedAt: number) =>
 
 const describeRide = (ride: Ride) =>
   [
+    new Date(ride.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
     formatDuration(ride.durationMs),
-    formatReading(ride.averagePower, 'W'),
-    formatReading(ride.averageHeartRate, 'bpm'),
   ].join(' · ');
+
+const formatRideMonth = (startedAt: number) =>
+  new Date(startedAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+const groupRidesByMonth = (rides: Ride[]) => {
+  const groups = new Map<string, Ride[]>();
+  for (const ride of rides) {
+    const month = formatRideMonth(ride.startedAt);
+    groups.set(month, [...(groups.get(month) ?? []), ride]);
+  }
+  return [...groups];
+};
 
 export default function HistoryScreen() {
   const db = useSQLiteContext();
@@ -50,13 +61,18 @@ export default function HistoryScreen() {
         ) : (
           <Host style={{ flex: 1 }}>
             <FieldGroup style={{ backgroundColor: theme.background }}>
-              <FieldGroup.Section>
-                {rides.map((ride) => (
-                  <ListItem key={ride.id} supportingText={describeRide(ride)}>
-                    {formatRideDate(ride.startedAt)}
-                  </ListItem>
-                ))}
-              </FieldGroup.Section>
+              {groupRidesByMonth(rides).map(([month, monthRides]) => (
+                <FieldGroup.Section key={month} title={month}>
+                  {monthRides.map((ride) => (
+                    <ListItem
+                      key={ride.id}
+                      trailing={<RideStats ride={ride} />}
+                      supportingText={describeRide(ride)}>
+                      {formatRideDate(ride.startedAt)}
+                    </ListItem>
+                  ))}
+                </FieldGroup.Section>
+              ))}
             </FieldGroup>
           </Host>
         )}
