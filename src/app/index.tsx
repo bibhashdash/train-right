@@ -1,5 +1,6 @@
 import { DeviceScanner } from '@/components/deviceScanner';
 import { HeartRateReading } from '@/components/heartRateReadings';
+import { RideControls } from '@/components/rideControls';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { TrainerReading } from '@/components/trainerReading';
@@ -149,8 +150,11 @@ export default function HomeScreen() {
               <HeartRateReading reading={heartRate} />
             </Row>
 
-            <Button contentPadding={{top: 18, bottom: 18}} colors={{containerColor: "#000"}} modifiers={[fillMaxWidth()]}><Text>Free ride</Text></Button>
-            <Button contentPadding={{top: 18, bottom: 18}} modifiers={[fillMaxWidth()]}><Text>Workout</Text></Button>
+            <RideControls
+              power={trainerData.power}
+              cadence={trainerData.cadence}
+              heartRate={heartRate}
+            />
           </Column>
         </Host>
 
