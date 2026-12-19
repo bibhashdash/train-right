@@ -1,6 +1,6 @@
 import type { ZoneScale } from './zones';
 
-export const DEFAULT_FTP = 160;
+export const DEFAULT_FTP = 200;
 
 export const POWER_ZONE_SCALE: ZoneScale = {
   zones: [

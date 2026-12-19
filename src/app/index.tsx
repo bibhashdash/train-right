@@ -8,6 +8,7 @@ import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatReading } from '@/utils/format-reading';
 import useBLE, { type DiscoveredSensor, type SensorKind } from '@/hooks/useBLE';
+import { useSettings } from '@/settings/SettingsProvider';
 import { Button, CircularProgressIndicator, Column, ElevatedCard, Host, RNHostView, Row, Shape, Text } from '@expo/ui/jetpack-compose';
 import { fillMaxSize, fillMaxWidth, paddingAll, size, weight } from '@expo/ui/jetpack-compose/modifiers';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
@@ -85,6 +86,7 @@ export default function HomeScreen() {
     trainerData,
     averagePower,
   } = useBLE();
+  const { ftp, thresholdHeartRate } = useSettings();
   const [scanningFor, setScanningFor] = useState<SensorKind | null>(null);
   const [isPresented, setIsPresented] = useState(false);
   const [isConnecting, setIsConnecting] = useState<DiscoveredSensor | null>(null);
@@ -146,8 +148,8 @@ export default function HomeScreen() {
               horizontalArrangement={{ spacedBy: 12 }}
               modifiers={[fillMaxWidth(), weight(1)]}
             >
-              <TrainerReading trainerData={trainerData} averagePower={averagePower} />
-              <HeartRateReading reading={heartRate} />
+              <TrainerReading trainerData={trainerData} averagePower={averagePower} ftp={ftp} />
+              <HeartRateReading reading={heartRate} thresholdHeartRate={thresholdHeartRate} />
             </Row>
 
             <RideControls

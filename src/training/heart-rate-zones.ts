@@ -1,6 +1,6 @@
 import type { ZoneScale } from './zones';
 
-export const DEFAULT_THRESHOLD_HEART_RATE = 160;
+export const DEFAULT_THRESHOLD_HEART_RATE = 180;
 
 export const HEART_RATE_ZONE_SCALE: ZoneScale = {
   zones: [

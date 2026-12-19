@@ -3,9 +3,8 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { DEFAULT_THRESHOLD_HEART_RATE } from '@/training/heart-rate-zones';
-import { DEFAULT_FTP } from '@/training/power-zones';
-import { FieldGroup, Host, ListItem, Switch } from '@expo/ui';
+import { useSettings } from '@/settings/SettingsProvider';
+import { FieldGroup, Host, ListItem, Switch, Text } from '@expo/ui';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,10 +15,8 @@ const NUMBER_SETTINGS = {
   thresholdHeartRate: { title: 'Threshold heart rate', unit: 'bpm', min: 80, max: 220 },
 } as const;
 export default function SettingsScreen() {
-  const [values, setValues] = useState({ ftp: DEFAULT_FTP, thresholdHeartRate: DEFAULT_THRESHOLD_HEART_RATE });
+  const settings = useSettings();
   const [editing, setEditing] = useState<EditableSetting | null>(null);
-  const [keepScreenAwake, setKeepScreenAwake] = useState(true);
-  // const colorScheme = useColorScheme();
   const theme = useTheme()
   return (
     <ThemedView style={styles.container}>
@@ -27,11 +24,32 @@ export default function SettingsScreen() {
         <ThemedText style={{ fontSize: 28 }} type="title">Settings</ThemedText>
         <Host style={{ flex: 1 }}>
           <FieldGroup style={{backgroundColor: theme.background}}>
+            <FieldGroup.Section title="History">
+              <Switch
+                label="Save data on device"
+                value={settings.saveDataOnDevice}
+                onValueChange={(saveDataOnDevice) => settings.updateSettings({ saveDataOnDevice })}
+              />
+              <FieldGroup.SectionFooter>
+                <Text textStyle={{ fontSize: 12, color: theme.textSecondary }}>
+                  {settings.saveDataOnDevice
+                    ? 'Train Right is just for you. Your rides and training numbers stay on this phone, never on a server or in the cloud.'
+                    : "Nothing is saved. Your FTP and threshold heart rate only last until you close the app. If you don't set them, we'll use 200 W and 180 bpm."}
+                </Text>
+              </FieldGroup.SectionFooter>
+            </FieldGroup.Section>
+            <FieldGroup.Section title="Ride">
+              <Switch
+                label="Keep screen awake"
+                value={settings.keepScreenAwake}
+                onValueChange={(keepScreenAwake) => settings.updateSettings({ keepScreenAwake })}
+              />
+            </FieldGroup.Section>
             <FieldGroup.Section title="Athlete">
-              <ListItem onPress={() => setEditing('ftp')} trailing={`${values.ftp} W`}>
+              <ListItem onPress={() => setEditing('ftp')} trailing={`${settings.ftp} W`}>
                 FTP
               </ListItem>
-              <ListItem onPress={() => setEditing('thresholdHeartRate')} trailing={`${values.thresholdHeartRate} bpm`}>
+              <ListItem onPress={() => setEditing('thresholdHeartRate')} trailing={`${settings.thresholdHeartRate} bpm`}>
                 Threshold heart rate
               </ListItem>
             </FieldGroup.Section>
@@ -41,18 +59,15 @@ export default function SettingsScreen() {
               <ListItem supportingText="None saved">Trainer</ListItem>
             </FieldGroup.Section>
 
-            <FieldGroup.Section title="Ride">
-              <Switch label="Keep screen awake" value={keepScreenAwake} onValueChange={setKeepScreenAwake} />
-            </FieldGroup.Section>
           </FieldGroup>
 
           {editing && (
             <NumberSettingDialog
               {...NUMBER_SETTINGS[editing]}
-              value={values[editing]}
+              value={settings[editing]}
               onDismiss={() => setEditing(null)}
               onSave={(value) => {
-                setValues((current) => ({ ...current, [editing]: value }));
+                settings.updateSettings({ [editing]: value });
                 setEditing(null);
               }}
             />

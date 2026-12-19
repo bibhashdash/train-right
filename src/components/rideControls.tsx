@@ -1,5 +1,6 @@
 import { useRideAverages } from '@/hooks/useRideAverages';
 import { useStopwatch } from '@/hooks/useStopwatch';
+import { useSettings } from '@/settings/SettingsProvider';
 import { formatDuration } from '@/training/stopwatch';
 import { formatReading } from '@/utils/format-reading';
 import { AlertDialog, Button, Column, OutlinedButton, Row, Text } from '@expo/ui/jetpack-compose';
@@ -20,6 +21,7 @@ export const RideControls = ({ power, cadence, heartRate }: RideControlsProps) =
     const stopwatch = useStopwatch(isMoving);
     const rideAverages = useRideAverages(stopwatch.isRunning, power, heartRate);
     const [isSummaryVisible, setIsSummaryVisible] = useState(false);
+    const { saveDataOnDevice } = useSettings();
 
     const endRide = () => {
         setIsSummaryVisible(false);
@@ -33,9 +35,9 @@ export const RideControls = ({ power, cadence, heartRate }: RideControlsProps) =
                 <Button contentPadding={BUTTON_PADDING} colors={{ containerColor: '#000' }} modifiers={[fillMaxWidth()]} onClick={stopwatch.start}>
                     <Text>Free ride</Text>
                 </Button>
-                <Button contentPadding={BUTTON_PADDING} modifiers={[fillMaxWidth()]}>
+                {/* <Button contentPadding={BUTTON_PADDING} modifiers={[fillMaxWidth()]}>
                     <Text>Workout</Text>
-                </Button>
+                </Button> */}
             </>
         );
     }
@@ -64,6 +66,7 @@ export const RideControls = ({ power, cadence, heartRate }: RideControlsProps) =
                         <Text>Summary</Text>
                     </AlertDialog.Title>
                     <AlertDialog.Text>
+                        <Column verticalArrangement={{ spacedBy: 16 }} modifiers={[fillMaxWidth()]}>
                         <Row horizontalArrangement={{ spacedBy: 8 }} modifiers={[fillMaxWidth()]}>
                             <SummaryStat
                                 icon={{ ios: 'timer', android: 'timer', web: 'timer' }}
@@ -81,17 +84,33 @@ export const RideControls = ({ power, cadence, heartRate }: RideControlsProps) =
                                 value={formatReading(rideAverages.averageHeartRate, 'bpm')}
                             />
                         </Row>
+                        {!saveDataOnDevice && (
+                            <Text style={{ typography: 'bodyMedium' }}>
+                                Saving is off, so this ride stays off your phone. Closing this discards it.
+                            </Text>
+                        )}
+                        </Column>
                     </AlertDialog.Text>
-                    <AlertDialog.ConfirmButton>
-                        <Button onClick={endRide}>
-                            <Text>Save on phone</Text>
-                        </Button>
-                    </AlertDialog.ConfirmButton>
-                    <AlertDialog.DismissButton>
-                        <OutlinedButton onClick={endRide}>
-                            <Text>Discard</Text>
-                        </OutlinedButton>
-                    </AlertDialog.DismissButton>
+                    {saveDataOnDevice ? (
+                        <>
+                            <AlertDialog.ConfirmButton>
+                                <Button onClick={endRide}>
+                                    <Text>Save on phone</Text>
+                                </Button>
+                            </AlertDialog.ConfirmButton>
+                            <AlertDialog.DismissButton>
+                                <OutlinedButton onClick={endRide}>
+                                    <Text>Discard</Text>
+                                </OutlinedButton>
+                            </AlertDialog.DismissButton>
+                        </>
+                    ) : (
+                        <AlertDialog.ConfirmButton>
+                            <Button onClick={endRide}>
+                                <Text>Close</Text>
+                            </Button>
+                        </AlertDialog.ConfirmButton>
+                    )}
                 </AlertDialog>
             )}
         </Row>
