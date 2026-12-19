@@ -1,5 +1,6 @@
 export type StopwatchState = {
   hasStarted: boolean;
+  startedAt: number | null;
   elapsedBankedMs: number;
   runningSince: number | null;
   movingBankedMs: number;
@@ -8,6 +9,7 @@ export type StopwatchState = {
 
 export const INITIAL_STOPWATCH: StopwatchState = {
   hasStarted: false,
+  startedAt: null,
   elapsedBankedMs: 0,
   runningSince: null,
   movingBankedMs: 0,
@@ -21,6 +23,7 @@ export function startStopwatch(state: StopwatchState, now: number, isMoving: boo
   return {
     ...state,
     hasStarted: true,
+    startedAt: state.startedAt ?? now,
     runningSince: now,
     movingSince: isMoving ? now : null,
   };

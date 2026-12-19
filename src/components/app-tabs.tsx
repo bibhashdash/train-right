@@ -17,9 +17,12 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Icon sf="bicycle" md="directions_bike" />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="person.2" md="person_2" />
+      <NativeTabs.Trigger name="history">
+        <NativeTabs.Trigger.Label>History</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon
+          sf={{ default: 'list.clipboard', selected: 'list.clipboard.fill' }}
+          md="assignment"
+        />
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="settings">

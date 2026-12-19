@@ -1,20 +1,10 @@
-import { DEFAULT_THRESHOLD_HEART_RATE } from '@/training/heart-rate-zones';
-import { DEFAULT_FTP } from '@/training/power-zones';
+import { loadSettings, saveSettings } from '@/storage/settings';
+import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, use, useState, type ReactNode } from 'react';
 
-export type Settings = {
-  ftp: number;
-  thresholdHeartRate: number;
-  keepScreenAwake: boolean;
-  saveDataOnDevice: boolean;
-};
+import type { Settings } from './defaults';
 
-export const DEFAULT_SETTINGS: Settings = {
-  ftp: DEFAULT_FTP,
-  thresholdHeartRate: DEFAULT_THRESHOLD_HEART_RATE,
-  keepScreenAwake: true,
-  saveDataOnDevice: false,
-};
+export { DEFAULT_SETTINGS, type Settings } from './defaults';
 
 type SettingsContextValue = Settings & {
   updateSettings: (changes: Partial<Settings>) => void;
@@ -23,10 +13,14 @@ type SettingsContextValue = Settings & {
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const db = useSQLiteContext();
+  const [settings, setSettings] = useState(() => loadSettings(db));
 
-  const updateSettings = (changes: Partial<Settings>) =>
-    setSettings((current) => ({ ...current, ...changes }));
+  const updateSettings = (changes: Partial<Settings>) => {
+    const next = { ...settings, ...changes };
+    setSettings(next);
+    saveSettings(db, next).catch((error) => console.warn('Could not save settings', error));
+  };
 
   return <SettingsContext value={{ ...settings, updateSettings }}>{children}</SettingsContext>;
 }

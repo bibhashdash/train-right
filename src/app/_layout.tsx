@@ -5,6 +5,8 @@ import { useColorScheme } from 'react-native';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
 import { SettingsProvider } from '@/settings/SettingsProvider';
+import { DATABASE_NAME, migrateDatabase } from '@/storage/database';
+import { SQLiteProvider } from 'expo-sqlite';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -12,10 +14,12 @@ export default function TabLayout() {
   const colorScheme = useColorScheme();
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <SettingsProvider>
-        <AnimatedSplashOverlay />
-        <AppTabs />
-      </SettingsProvider>
+      <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase}>
+        <SettingsProvider>
+          <AnimatedSplashOverlay />
+          <AppTabs />
+        </SettingsProvider>
+      </SQLiteProvider>
     </ThemeProvider>
   );
 }

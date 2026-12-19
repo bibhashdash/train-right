@@ -51,6 +51,7 @@ export function useStopwatch(isMoving: boolean) {
     movingMs: movingMsAt(state, now),
     isRunning,
     hasStarted: state.hasStarted,
+    startedAt: state.startedAt,
     start,
     pause,
     reset,

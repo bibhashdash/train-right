@@ -1,10 +1,12 @@
 import { useRideAverages } from '@/hooks/useRideAverages';
 import { useStopwatch } from '@/hooks/useStopwatch';
 import { useSettings } from '@/settings/SettingsProvider';
+import { saveRide } from '@/storage/rides';
 import { formatDuration } from '@/training/stopwatch';
 import { formatReading } from '@/utils/format-reading';
 import { AlertDialog, Button, Column, OutlinedButton, Row, Text } from '@expo/ui/jetpack-compose';
 import { fillMaxWidth, padding, weight } from '@expo/ui/jetpack-compose/modifiers';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { SummaryStat } from './summaryStat';
 
@@ -22,11 +24,26 @@ export const RideControls = ({ power, cadence, heartRate }: RideControlsProps) =
     const rideAverages = useRideAverages(stopwatch.isRunning, power, heartRate);
     const [isSummaryVisible, setIsSummaryVisible] = useState(false);
     const { saveDataOnDevice } = useSettings();
+    const db = useSQLiteContext();
 
     const endRide = () => {
         setIsSummaryVisible(false);
         stopwatch.reset();
         rideAverages.reset();
+    };
+
+    const saveAndEndRide = async () => {
+        try {
+            await saveRide(db, {
+                startedAt: stopwatch.startedAt ?? Date.now() - stopwatch.elapsedMs,
+                durationMs: stopwatch.elapsedMs,
+                averagePower: rideAverages.averagePower,
+                averageHeartRate: rideAverages.averageHeartRate,
+            });
+            endRide();
+        } catch (error) {
+            console.warn('Could not save ride', error);
+        }
     };
 
     if (!stopwatch.hasStarted) {
@@ -94,7 +111,7 @@ export const RideControls = ({ power, cadence, heartRate }: RideControlsProps) =
                     {saveDataOnDevice ? (
                         <>
                             <AlertDialog.ConfirmButton>
-                                <Button onClick={endRide}>
+                                <Button onClick={saveAndEndRide}>
                                     <Text>Save on phone</Text>
                                 </Button>
                             </AlertDialog.ConfirmButton>
