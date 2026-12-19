@@ -6,7 +6,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { DEFAULT_THRESHOLD_HEART_RATE } from '@/training/heart-rate-zones';
 import { DEFAULT_FTP } from '@/training/power-zones';
 import { FieldGroup, Host, ListItem, Switch } from '@expo/ui';
-import { paddingAll } from '@expo/ui/jetpack-compose/modifiers';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,7 +19,6 @@ export default function SettingsScreen() {
   const [values, setValues] = useState({ ftp: DEFAULT_FTP, thresholdHeartRate: DEFAULT_THRESHOLD_HEART_RATE });
   const [editing, setEditing] = useState<EditableSetting | null>(null);
   const [keepScreenAwake, setKeepScreenAwake] = useState(true);
-  const [analytics, setAnalytics] = useState(false);
   // const colorScheme = useColorScheme();
   const theme = useTheme()
   return (
