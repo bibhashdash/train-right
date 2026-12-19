@@ -7,12 +7,11 @@ import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatReading } from '@/utils/format-reading';
 import useBLE, { type DiscoveredSensor, type SensorKind } from '@/hooks/useBLE';
-import { BottomSheet } from '@expo/ui';
-import { Button, Card, CircularProgressIndicator, Column, ElevatedCard, Host, RNHostView, Row, Shape, Text } from '@expo/ui/jetpack-compose';
-import { align, fillMaxHeight, fillMaxSize, fillMaxWidth, paddingAll, size, weight } from '@expo/ui/jetpack-compose/modifiers';
+import { Button, CircularProgressIndicator, Column, ElevatedCard, Host, RNHostView, Row, Shape, Text } from '@expo/ui/jetpack-compose';
+import { fillMaxSize, fillMaxWidth, paddingAll, size, weight } from '@expo/ui/jetpack-compose/modifiers';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useState } from 'react';
-import { StyleSheet, TouchableOpacity, View, } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 type SensorCardProps = {
