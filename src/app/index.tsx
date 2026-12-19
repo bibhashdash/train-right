@@ -6,6 +6,7 @@ import { ThemedView } from '@/components/themed-view';
 import { TrainerReading } from '@/components/trainerReading';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import type { StepTarget } from '@/training/workout';
 import { formatReading } from '@/utils/format-reading';
 import useBLE, { type DiscoveredSensor, type SensorKind } from '@/hooks/useBLE';
 import { useSettings } from '@/settings/SettingsProvider';
@@ -90,6 +91,7 @@ export default function HomeScreen() {
   const [scanningFor, setScanningFor] = useState<SensorKind | null>(null);
   const [isPresented, setIsPresented] = useState(false);
   const [isConnecting, setIsConnecting] = useState<DiscoveredSensor | null>(null);
+  const [workoutTarget, setWorkoutTarget] = useState<StepTarget | null>(null);
   const startScan = async () => {
     if (await requestPermissions()) scanForSensors();
   };
@@ -148,14 +150,24 @@ export default function HomeScreen() {
               horizontalArrangement={{ spacedBy: 12 }}
               modifiers={[fillMaxWidth(), weight(1)]}
             >
-              <TrainerReading trainerData={trainerData} averagePower={averagePower} ftp={ftp} />
-              <HeartRateReading reading={heartRate} thresholdHeartRate={thresholdHeartRate} />
+              <TrainerReading
+                trainerData={trainerData}
+                averagePower={averagePower}
+                ftp={ftp}
+                targetZone={workoutTarget?.metric === 'power' ? workoutTarget.zone : null}
+              />
+              <HeartRateReading
+                reading={heartRate}
+                thresholdHeartRate={thresholdHeartRate}
+                targetZone={workoutTarget?.metric === 'heartRate' ? workoutTarget.zone : null}
+              />
             </Row>
 
             <RideControls
               power={trainerData.power}
               cadence={trainerData.cadence}
               heartRate={heartRate}
+              onTargetChange={setWorkoutTarget}
             />
           </Column>
         </Host>

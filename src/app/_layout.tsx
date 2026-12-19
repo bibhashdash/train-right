@@ -7,6 +7,7 @@ import AppTabs from '@/components/app-tabs';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { DATABASE_NAME, migrateDatabase } from '@/storage/database';
 import { SQLiteProvider } from 'expo-sqlite';
+import { WorkoutProvider } from '@/workouts/WorkoutProvider';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -16,8 +17,10 @@ export default function TabLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase}>
         <SettingsProvider>
-          <AnimatedSplashOverlay />
-          <AppTabs />
+          <WorkoutProvider>
+            <AnimatedSplashOverlay />
+            <AppTabs />
+          </WorkoutProvider>
         </SettingsProvider>
       </SQLiteProvider>
     </ThemeProvider>

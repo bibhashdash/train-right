@@ -20,7 +20,7 @@ const describeRide = (ride: Ride) =>
   [
     new Date(ride.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
     formatDuration(ride.durationMs),
-  ].join(' · ');
+  ].join(' · ') + (ride.workoutName ? `\n${ride.workoutName}` : '');
 
 const formatRideMonth = (startedAt: number) =>
   new Date(startedAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });

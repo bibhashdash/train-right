@@ -13,12 +13,17 @@ export default function AppTabs() {
       indicatorColor={colors.backgroundElement}
       labelStyle={{ selected: { color: colors.text } }}>
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Ride</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label hidden>Ride</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="bicycle" md="directions_bike" />
       </NativeTabs.Trigger>
 
+      <NativeTabs.Trigger name="workouts">
+        <NativeTabs.Trigger.Label hidden>Workouts</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="dumbbell" md="fitness_center" />
+      </NativeTabs.Trigger>
+
       <NativeTabs.Trigger name="history">
-        <NativeTabs.Trigger.Label>History</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label hidden>History</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf={{ default: 'list.clipboard', selected: 'list.clipboard.fill' }}
           md="assignment"
@@ -26,7 +31,7 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="settings">
-        <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label hidden>Settings</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf={{ default: 'gearshape', selected: 'gearshape.fill' }}
           md="settings"

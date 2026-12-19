@@ -9,8 +9,9 @@ import { ZoneLadder } from "./zoneLadder";
 interface ReadingsProps {
     reading: number | null | undefined;
     thresholdHeartRate?: number;
+    targetZone?: number | null;
 }
-export const HeartRateReading = ({ reading, thresholdHeartRate = DEFAULT_THRESHOLD_HEART_RATE }: ReadingsProps) => {
+export const HeartRateReading = ({ reading, thresholdHeartRate = DEFAULT_THRESHOLD_HEART_RATE, targetZone }: ReadingsProps) => {
     const theme = useTheme();
     return (
         <ReadingsWrapper>
@@ -21,7 +22,7 @@ export const HeartRateReading = ({ reading, thresholdHeartRate = DEFAULT_THRESHO
                 <Text style={{fontSize: 28}}>{formatReading(reading)}</Text>
             </Column>
 
-            <ZoneLadder value={reading} threshold={thresholdHeartRate} scale={HEART_RATE_ZONE_SCALE} />
+            <ZoneLadder value={reading} threshold={thresholdHeartRate} scale={HEART_RATE_ZONE_SCALE} targetZone={targetZone} />
         </ReadingsWrapper>
     )
 }

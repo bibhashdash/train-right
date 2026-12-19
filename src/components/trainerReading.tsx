@@ -12,8 +12,9 @@ interface ReadingsProps {
     trainerData: TrainerData;
     averagePower: number | null;
     ftp?: number;
+    targetZone?: number | null;
 }
-export const TrainerReading = ({ trainerData, averagePower, ftp = DEFAULT_FTP }: ReadingsProps) => {
+export const TrainerReading = ({ trainerData, averagePower, ftp = DEFAULT_FTP, targetZone }: ReadingsProps) => {
     const theme = useTheme();
     return (
         <ReadingsWrapper>
@@ -32,7 +33,7 @@ export const TrainerReading = ({ trainerData, averagePower, ftp = DEFAULT_FTP }:
                 </Column>
             </Row>
 
-            <ZoneLadder value={averagePower} threshold={ftp} scale={POWER_ZONE_SCALE} />
+            <ZoneLadder value={averagePower} threshold={ftp} scale={POWER_ZONE_SCALE} targetZone={targetZone} />
         </ReadingsWrapper>
     )
 }

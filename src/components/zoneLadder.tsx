@@ -2,21 +2,28 @@ import { useTheme } from '@/hooks/use-theme';
 import { zoneFillFraction, zoneFor, type ZoneScale } from '@/training/zones';
 import { readableTextColor } from '@/utils/color';
 import { Box, Column, Row, Text } from '@expo/ui/jetpack-compose';
-import { alpha, background, clip, fillMaxHeight, fillMaxWidth, Shapes, weight, width } from '@expo/ui/jetpack-compose/modifiers';
+import { alpha, background, border, clip, fillMaxHeight, fillMaxWidth, Shapes, weight, width } from '@expo/ui/jetpack-compose/modifiers';
 
 const INACTIVE_ZONE_ALPHA = 0.2;
+const TARGET_ZONE_ALPHA = 0.6;
+const TARGET_BORDER_WIDTH = 3;
 const ZONE_METER_WIDTH = 6;
 
 interface ZoneLadderProps {
     value: number | null | undefined;
     threshold: number;
     scale: ZoneScale;
+    targetZone?: number | null;
 }
 
-export const ZoneLadder = ({ value, threshold, scale }: ZoneLadderProps) => {
+export const ZoneLadder = ({ value, threshold, scale, targetZone = null }: ZoneLadderProps) => {
     const theme = useTheme();
     const currentZone = zoneFor(value, threshold, scale);
     const zonesTopDown = [...scale.zones].reverse();
+    const zoneAlpha = (zoneId: number) => {
+        if (zoneId <= currentZone) return 1;
+        return zoneId === targetZone ? TARGET_ZONE_ALPHA : INACTIVE_ZONE_ALPHA;
+    };
 
     return (
         <Column modifiers={[fillMaxHeight()]} verticalArrangement={{ spacedBy: 4 }}>
@@ -31,9 +38,10 @@ export const ZoneLadder = ({ value, threshold, scale }: ZoneLadderProps) => {
                         modifiers={[
                             weight(1),
                             fillMaxHeight(),
-                            alpha(zone.id <= currentZone ? 1 : INACTIVE_ZONE_ALPHA),
+                            alpha(zoneAlpha(zone.id)),
                             clip(Shapes.RoundedCorner(6)),
                             background(zone.color),
+                            ...(zone.id === targetZone ? [border(TARGET_BORDER_WIDTH, theme.text)] : []),
                         ]}
                     >
                         <Text

@@ -29,6 +29,16 @@ export const MIGRATIONS: readonly string[] = [
     avg_heart_rate REAL
   );
   `,
+  `
+  ALTER TABLE rides ADD COLUMN workout_name TEXT;
+
+  CREATE TABLE workouts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    items_json TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export const pendingMigrations = (currentVersion: number) => MIGRATIONS.slice(currentVersion);
